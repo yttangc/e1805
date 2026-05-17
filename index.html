@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注視訓練：收集松果</title>
+    <style>
+        /* 基礎設定 */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: "微軟正黑體", sans-serif;
+            user-select: none;
+        }
+
+        /* --- 第一頁：開始畫面 --- */
+        #start-screen {
+            background-color: #FFF8DC;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            position: absolute;
+            z-index: 100;
+            cursor: pointer; /* 滑鼠移過去變手指，提示可點擊 */
+        }
+
+        /* 只保留文字：儲松果 */
+        h1 { 
+            color: #5D4037; 
+            font-size: 8rem; /* 字體放大 */
+            margin: 0; 
+        }
+
+        /* --- 第二頁：遊戲畫面 --- */
+        #game-screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            background-color: #4CAF50; /* 綠色背景 */
+            position: relative;
+            cursor: none; /* 隱藏游標 */
+        }
+
+        /* 老師專用的低調進度條 (位於畫面上方) */
+        #progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background-color: #2E7D32;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: #FFEB3B; /* 黃色進度 */
+            transition: width 0.1s linear;
+        }
+
+        /* --- 樹與松果的排版 --- */
+        #scene-container {
+            position: absolute;
+            bottom: 50px;
+            left: 10%; /* 靠左方 */
+            display: flex;
+            align-items: flex-end; /* 底部對齊 */
+            gap: 40px; /* 樹和參考松果的間距 */
+        }
+
+        /* 樹的設計 */
+        #tree {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #leaves {
+            width: 350px;
+            height: 250px;
+            background-color: #1B5E20; /* 深綠色樹葉 */
+            border-radius: 50% 50% 10% 10%; /* 圓頂樹冠 */
+            margin-bottom: -50px; /* 與樹幹重疊 */
+            z-index: 2;
+            box-shadow: 0 10px 10px rgba(0,0,0,0.3);
+        }
+        #trunk {
+            width: 160px;
+            height: 450px;
+            background-color: #5D4037; /* 咖啡色樹幹 */
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 20px;
+            z-index: 1;
+        }
+
+        /* 白色直長方形 (松果收集區) */
+        #white-rect {
+            width: 100px;
+            height: 400px;
+            background-color: white;
+            border: 4px solid #3E2723;
+            /* Flex 設為 column-reverse 讓內容從底部往上疊加 */
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            padding-bottom: 10px;
+            box-sizing: border-box;
+        }
+
+        /* 收集到的松果與數字組合 */
+        .collected-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            animation: popIn 0.5s ease-out; /* 出現時的彈跳動畫 */
+            position: relative; /* 加入相對定位，作為數字的基準點 */
+            width: 100%; /* 確保圖案在白框內左右置中 */
+        }
+        .collected-item .icon {
+            font-size: 3.5rem; /* 松果大小 */
+        }
+        .collected-item .number {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #FFF; /* 為了在綠色背景上看清楚，改為白色並加陰影 */
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.6);
+            /* 將數字移至樹幹外部 (右方) */
+            position: absolute;
+            left: 150px; /* 根據白框寬度和樹幹寬度推算，150px剛好在樹幹外面 */
+        }
+
+        /* 原本在樹旁邊的參考松果 */
+        #reference-pinecone {
+            font-size: 18rem; /* 放大 3 倍 (原本是 6rem) */
+            filter: drop-shadow(0px 10px 5px rgba(0,0,0,0.4));
+            animation: blink 1s infinite alternate; /* 加入閃爍動畫 */
+        }
+
+        /* 閃爍動畫效果 */
+        @keyframes blink {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0.3; transform: scale(1.02); }
+        }
+
+        /* 彈跳動畫 */
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        /* 完成提示字 */
+        #finish-message {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 6rem;
+            color: white;
+            font-weight: bold;
+            text-shadow: 4px 4px 10px rgba(0,0,0,0.5);
+            display: none;
+            z-index: 10;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" onclick="startGame()">
+        <h1>儲松果</h1>
+    </div>
+
+    <div id="game-screen">
+        <div id="progress-bar-container">
+            <div id="progress-bar"></div>
+        </div>
+
+        <div id="scene-container">
+            <div id="tree">
+                <div id="leaves"></div>
+                <div id="trunk">
+                    <div id="white-rect">
+                        </div>
+                </div>
+            </div>
+            
+            <div id="reference-pinecone">🌰</div>
+        </div>
+
+        <div id="finish-message">很高</div>
+    </div>
+
+    <audio id="success-sound" src="https://actions.google.com/sounds/v1/cartoon/cartoon_cowbell.ogg"></audio>
+    <audio id="cheer-sound" src="https://actions.google.com/sounds/v1/crowds/kids_cheering.ogg"></audio>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const whiteRect = document.getElementById('white-rect');
+        const progressBar = document.getElementById('progress-bar');
+        const finishMessage = document.getElementById('finish-message');
+        const successSound = document.getElementById('success-sound');
+        const cheerSound = document.getElementById('cheer-sound');
+
+        let isGameRunning = false;
+        let pineconeCount = 0;
+        let gazeTime = 0;
+        const requiredTime = 5000; // 5 秒 (5000 毫秒)
+        let lastEyeMove = 0;
+
+        // 1. 開始遊戲
+        function startGame() {
+            startScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            isGameRunning = true;
+            
+            // 預載音效
+            successSound.load();
+            cheerSound.load();
+
+            // 記錄開始時間
+            lastEyeMove = Date.now();
+        }
+
+        // 2. 監聽眼動儀 (滑鼠)
+        document.addEventListener('mousemove', () => {
+            if (isGameRunning) {
+                // 只要滑鼠(視線)在螢幕內移動，就更新最後活動時間
+                lastEyeMove = Date.now();
+            }
+        });
+
+        // 3. 核心計時器：每 100 毫秒檢查一次
+        setInterval(() => {
+            if (!isGameRunning || pineconeCount >= 5) return;
+
+            // 寬容度設定：如果視線在過去 1.5 秒內有動靜，都算作「正在注視」
+            // 這是為了包容學生眨眼或眼動儀瞬間失聯
+            if (Date.now() - lastEyeMove < 1500) {
+                gazeTime += 100;
+                
+                // 更新進度條長度
+                const progressPercentage = (gazeTime / requiredTime) * 100;
+                progressBar.style.width = progressPercentage + '%';
+
+                // 達到 15 秒
+                if (gazeTime >= requiredTime) {
+                    addPinecone();
+                }
+            }
+        }, 100);
+
+        // 4. 增加松果的邏輯
+        function addPinecone() {
+            pineconeCount++;
+            
+            // 創建新的元素
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'collected-item';
+            itemDiv.innerHTML = `<span class="icon">🌰</span><span class="number">${pineconeCount}</span>`;
+            
+            // 加入到白色長方形中
+            whiteRect.appendChild(itemDiv);
+            
+            // 播放音效
+            successSound.currentTime = 0;
+            successSound.play().catch(e => console.log("音效未準備好"));
+
+            // 重置計時器，準備下一顆
+            gazeTime = 0;
+            progressBar.style.width = '0%';
+
+            // 檢查是否達到 5 顆
+            if (pineconeCount >= 5) {
+                isGameRunning = false; // 結束遊戲迴圈
+                setTimeout(() => {
+                    finishMessage.style.display = 'block';
+                    cheerSound.play().catch(e => console.log("歡呼聲未準備好"));
+                }, 1000);
+            }
+        }
+
+        // 按 ESC 鍵重新整理
+        document.addEventListener('keydown', function(event) {
+            if (event.key === "Escape") {
+                location.reload();
+            }
+        });
+
+    </script>
+</body>
+</html>
